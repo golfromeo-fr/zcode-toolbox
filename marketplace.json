@@ -46,6 +46,21 @@
         "credits",
         "mcp"
       ]
+    },
+    {
+      "name": "crousty-auto-router",
+      "source": "./crousty-auto-router",
+      "version": "0.1.0",
+      "description": "Wrapper that runs the crousty-auto-router gateway locally: clones it from GitHub into the plugin data dir, installs and serves it on 127.0.0.1:8813. Sanitizes harness requests for Alibaba Model Studio's `auto` router model (tool_choice, thinking budgets, top_p, stop_sequences) on all three wire styles (Anthropic Messages, OpenAI Chat Completions, Responses), heals unknown rejections by retrying, and makes errors readable. Composer chip (up/latency, adjusted+healed counters tooltip), side-pane view (status, start/stop/update, what the gateway changed, Alibaba key handling, provider recipes for ZCode/Codex/OpenAI-style harnesses). The Alibaba key stays in the harness by default; the gateway forwards it.",
+      "category": "developer-tools",
+      "tags": [
+        "alibaba",
+        "auto",
+        "router",
+        "gateway",
+        "proxy",
+        "qwen"
+      ]
     }
   ],
   "version": "0.1.3"

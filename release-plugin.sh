@@ -38,7 +38,8 @@ done < <(grep -rl "vendor/managed-gateway.js" "$REPO_DIR/plugins" --include="*.j
 echo "  ok: vendored shared module matches canonical"
 
 # The version already published on origin (not the local listing, which may be
-# pre-bumped): shipping different bytes under it means consumers never update.
+# pre-bumped): shipping different CODE under it means consumers never update.
+# Compare code paths only — sync reformats manifest/listing JSON, which is noise.
 git -C "$REPO_DIR" fetch origin main >/dev/null 2>&1 || true
 PUBLISHED=$(git -C "$REPO_DIR" show origin/main:marketplace.json 2>/dev/null \
   | python3 -c "import json,sys;print(next((p['version'] for p in json.load(sys.stdin)['plugins'] if p['name']=='$NAME'),''))" 2>/dev/null || echo "")
@@ -46,8 +47,8 @@ PUBLISHED=$(git -C "$REPO_DIR" show origin/main:marketplace.json 2>/dev/null \
 if [ "$MODE" != "--check-only" ]; then
   "$REPO_DIR/sync-plugin.sh" "$NAME" "$VERSION"
   cd "$REPO_DIR"
-  if [ -n "$PUBLISHED" ] && [ "$VERSION" = "$PUBLISHED" ] && ! git diff --quiet origin/main -- "plugins/$NAME" "shared"; then
-    fail "$VERSION is already published on origin with different bytes; bump the version before releasing"
+  if [ -n "$PUBLISHED" ] && [ "$VERSION" = "$PUBLISHED" ] && ! git diff --quiet origin/main -- "plugins/$NAME/impl" "shared"; then
+    fail "$VERSION is already published on origin with different code; bump the version before releasing"
   fi
   git pull --rebase origin main >/dev/null 2>&1 || true
 fi

@@ -15,6 +15,11 @@ if [ -z "$NAME" ] || [ -z "$VERSION" ] || [ ! -f "$SRC/.zcode-plugin/plugin.json
 fi
 rm -rf "$DST"
 cp -r "$SRC" "$DST"
+# the live install carries its own vendored copy; restore the canonical one,
+# but only for the plugin being synced (never touch unrelated plugin trees)
+if [ -f "$DST/impl/vendor/managed-gateway.js" ]; then
+  "$(dirname "$0")/tools/vendor-shared.sh" "$NAME" >/dev/null
+fi
 python3 - "$DST/.zcode-plugin/plugin.json" "$VERSION" <<'PY'
 import json, sys
 p = sys.argv[1]

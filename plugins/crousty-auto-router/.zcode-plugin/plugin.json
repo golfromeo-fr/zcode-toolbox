@@ -1,6 +1,6 @@
 {
   "name": "crousty-auto-router",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Wrapper that runs the crousty-auto-router gateway (Alibaba Model Studio `auto` router for coding harnesses) locally: on first start it clones the gateway from GitHub into the plugin data dir and installs it (venv + pip; needs git, python>=3.12, one-time network), then serves it on 127.0.0.1:8813. Composer chip (up/latency, counters tooltip), side-pane view (status, start/stop/update, what the gateway adjusted and healed, Alibaba key handling, provider recipes for ZCode/Codex/OpenAI-style harnesses). The Alibaba key stays in the harness by default; the gateway forwards it.",
   "author": { "name": "golfromeo" },
   "keywords": ["alibaba", "auto", "router", "gateway", "proxy", "qwen"],

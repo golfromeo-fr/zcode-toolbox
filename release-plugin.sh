@@ -24,9 +24,31 @@ MANIFEST="$REPO_DIR/plugins/$NAME/.zcode-plugin/plugin.json"
 LISTING="$REPO_DIR/marketplace.json"
 [ -f "$MANIFEST" ] || fail "no manifest at $MANIFEST"
 
+# Vendor drift must FAIL, not be silently healed by sync: every plugin that
+# imports the shared control layer must carry a byte-identical vendored copy.
+# Discovering consumers by their import also covers plugins added later.
+VENDOR_FAILED=0
+while IFS= read -r g; do
+  v="$(dirname "$(dirname "$g")")/impl/vendor/managed-gateway.js"
+  if [ ! -f "$v" ]; then echo "  missing vendor copy: $v"; VENDOR_FAILED=1
+  elif ! cmp -s "$v" "$REPO_DIR/shared/managed-gateway.mjs"; then echo "  stale vendor copy: $v (run ./tools/vendor-shared.sh)"; VENDOR_FAILED=1
+  fi
+done < <(grep -rl "vendor/managed-gateway.js" "$REPO_DIR/plugins" --include="*.js" | grep -v "/vendor/" | sort)
+[ "$VENDOR_FAILED" = "0" ] || fail "vendored shared module does not match canonical"
+echo "  ok: vendored shared module matches canonical"
+
+# The version already published on origin (not the local listing, which may be
+# pre-bumped): shipping different bytes under it means consumers never update.
+git -C "$REPO_DIR" fetch origin main >/dev/null 2>&1 || true
+PUBLISHED=$(git -C "$REPO_DIR" show origin/main:marketplace.json 2>/dev/null \
+  | python3 -c "import json,sys;print(next((p['version'] for p in json.load(sys.stdin)['plugins'] if p['name']=='$NAME'),''))" 2>/dev/null || echo "")
+
 if [ "$MODE" != "--check-only" ]; then
   "$REPO_DIR/sync-plugin.sh" "$NAME" "$VERSION"
   cd "$REPO_DIR"
+  if [ -n "$PUBLISHED" ] && [ "$VERSION" = "$PUBLISHED" ] && ! git diff --quiet origin/main -- "plugins/$NAME" "shared"; then
+    fail "$VERSION is already published on origin with different bytes; bump the version before releasing"
+  fi
   git pull --rebase origin main >/dev/null 2>&1 || true
 fi
 

@@ -36,7 +36,7 @@
     {
       "name": "copilot-gateway",
       "source": "./copilot-gateway",
-      "version": "0.2.9",
+      "version": "0.2.10",
       "description": "Runs the crispy-copilot-gateway (GitHub Copilot API gateway) locally for any harness: clones the gateway from GitHub into the plugin data dir and installs it (venv + pip) on first start; gateway_update keeps the git tree current. Isolated plugin-owned store; composer chip (up/latency, credits + accounts), side-pane view (accounts, device-flow login, proxy keys + pinning, credits metering, provider config) and MCP tools. Needs git + python>=3.12.",
       "category": "developer-tools",
       "tags": [
@@ -50,7 +50,7 @@
     {
       "name": "crousty-auto-router",
       "source": "./crousty-auto-router",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Wrapper that runs the crousty-auto-router gateway locally: clones it from GitHub into the plugin data dir, installs and serves it on 127.0.0.1:8813. Sanitizes harness requests for Alibaba Model Studio's `auto` router model (tool_choice, thinking budgets, top_p, stop_sequences) on all three wire styles (Anthropic Messages, OpenAI Chat Completions, Responses), heals unknown rejections by retrying, and makes errors readable. Composer chip (up/latency, adjusted+healed counters tooltip), side-pane view (status, start/stop/update, what the gateway changed, Alibaba key handling, provider recipes for ZCode/Codex/OpenAI-style harnesses). The Alibaba key stays in the harness by default; the gateway forwards it.",
       "category": "developer-tools",
       "tags": [

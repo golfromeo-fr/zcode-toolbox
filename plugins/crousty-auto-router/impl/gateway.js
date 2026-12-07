@@ -18,10 +18,12 @@ const GIT_BRANCH = process.env.CROUSTY_PLUGIN_BRANCH || "main";
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 8813;
 
-// CROUSTY_PLUGIN_* env (userConfig via manifest) > the gateway's own .env > defaults.
-// The gateway's Python reads CROUSTY_* from process env only (its start.sh sources
-// .env for standalone runs), so the plugin re-exports .env values to the serve
-// process itself — that is what `gatewayEnv` is for.
+// Plugin settings: CROUSTY_PLUGIN_* env (userConfig via manifest) > defaults.
+// Gateway vars (CROUSTY_*): process env > the install's .env > defaults. The
+// gateway's Python reads CROUSTY_* from process env only (its start.sh sources
+// .env for standalone runs), so the plugin re-exports them to the serve process
+// itself — that is what `gatewayEnv` is for. An externally exported CROUSTY_*
+// always wins over a stale .env.
 let cfgCache = null;
 let cfgCacheAt = 0;
 async function loadCfg() {
@@ -33,14 +35,19 @@ async function loadCfg() {
   let path = process.env.CROUSTY_PLUGIN_PATH || join(runtimeDir, "gateway");
   let host = process.env.CROUSTY_PLUGIN_HOST || "";
   let port = process.env.CROUSTY_PLUGIN_PORT || "";
+  // env > .env: seed from the process env, then let .env fill only what env lacks
+  const GATEWAY_VARS = ["CROUSTY_API_KEY", "CROUSTY_BASE_URL", "CROUSTY_OPENAI_BASE_URL", "CROUSTY_ROUTER_MODELS"];
   const gatewayEnv = {};
+  for (const k of GATEWAY_VARS) if (process.env[k]) gatewayEnv[k] = process.env[k];
   try {
     const dotEnv = await readFile(join(path, ".env"), "utf8");
     for (const m of dotEnv.matchAll(/^(CROUSTY_(API_KEY|BASE_URL|OPENAI_BASE_URL|ROUTER_MODELS))=(.*)$/gm)) {
-      if (m[2] === "API_KEY") gatewayEnv.CROUSTY_API_KEY = m[3].trim();
-      else gatewayEnv[`CROUSTY_${m[2]}`] = m[3].trim().replace(/^["']|["']$/g, "");
+      const key = `CROUSTY_${m[2]}`;
+      if (key in gatewayEnv) continue; // env wins over .env
+      const val = m[3].trim().replace(/^["']|["']$/g, "");
+      if (val) gatewayEnv[key] = val;
     }
-  } catch { /* no .env: defaults apply */ }
+  } catch { /* no .env: env/defaults apply */ }
   const cfg = {
     path, runtimeDir,
     installDir: join(runtimeDir, "gateway"),
@@ -64,6 +71,7 @@ function idleMinutes() {
   return Number.isFinite(n) && n > 0 ? n : null; // null: switched off by its setting
 }
 const shared = createManagedGateway({
+  pyPackage: "crousty-auto-router",
   repo: GIT_REPO,
   branch: GIT_BRANCH,
   minVersion: "0.1.0",

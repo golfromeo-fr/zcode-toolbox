@@ -86,7 +86,9 @@ function plantFake(install, installed) {
     writeFileSync(join(bin, name), `#!/bin/sh\n${body}`);
     chmodSync(join(bin, name), 0o755);
   };
-  sh("python", 'case "$*" in *importlib.metadata*) cat "$(dirname "$0")/installed-version.txt" ;; *) exit 1 ;; esac\n');
+  // Answer ONLY the real package probe: a descriptor missing pyPackage must fail
+  // here, not be masked by a fake that answers any importlib.metadata call.
+  sh("python", 'case "$*" in *"version(\'crispy-copilot-gateway\')"*) cat "$(dirname "$0")/installed-version.txt" ;; *) exit 1 ;; esac\n');
   sh("pip", [
     'echo "$@" >> "$(dirname "$0")/pip-calls.txt"',
     'inst="$(cd "$(dirname "$0")/../.." && pwd)"',

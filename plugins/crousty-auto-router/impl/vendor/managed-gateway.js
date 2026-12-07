@@ -8,10 +8,10 @@
 // is anonymous and hermetic; secrets are never logged or returned.
 //
 //   createManagedGateway({
-//     cliName, pyPackage, repo, branch, minVersion,
+//     pyPackage, repo, branch, minVersion,
 //     serveOptions: { "--flag": { since, what, args: () => [".."] | null } },
 //     serveArgs: (cfg) => base CLI args before serve options,
-//     processMatch: (cmdlineLower, cfg) => is this our gateway process,
+//     processMatch: (cmdline, cfg) => is this our gateway process (raw cmdline),
 //     childEnv: (cfg) => extra env for the spawned serve process,
 //     env: { python, git, idleExit },   // env var NAMES for overrides
 //   }, loadCfg)
@@ -21,6 +21,23 @@ import { openSync, closeSync, readFileSync, existsSync, rmSync, writeFileSync, m
 import { join } from "node:path";
 
 export function createManagedGateway(d, loadCfg) {
+  // Fail at construction (import time) when the descriptor is incomplete. A
+  // missing pyPackage silently disables the version mandate — the exact
+  // regression this validation exists to prevent — so it must never load.
+  const missing = [];
+  for (const k of ["pyPackage", "repo", "branch", "minVersion"]) {
+    if (typeof d?.[k] !== "string" || !d[k]) missing.push(k);
+  }
+  for (const k of ["serveArgs", "processMatch", "childEnv"]) {
+    if (typeof d?.[k] !== "function") missing.push(k);
+  }
+  if (!d?.serveOptions || typeof d.serveOptions !== "object") missing.push("serveOptions");
+  for (const k of ["python", "git", "idleExit"]) {
+    if (typeof d?.env?.[k] !== "string" || !d.env[k]) missing.push(`env.${k}`);
+  }
+  if (typeof loadCfg !== "function") missing.push("loadCfg");
+  if (missing.length) throw new TypeError(`createManagedGateway: incomplete descriptor (${missing.join(", ")})`);
+
   const IS_WIN = process.platform === "win32";
   // venv layout differs: Scripts\ on Windows, bin/ elsewhere
   function venvBin(cfg) { return join(cfg.path, ".venv", IS_WIN ? "Scripts" : "bin"); }
@@ -73,7 +90,7 @@ export function createManagedGateway(d, loadCfg) {
     const v = r.ok ? r.stdout.trim().slice(0, 40) : null;
     versionCache = { at: Date.now(), key: cfg.path, val: v };
     return v;
-}
+  }
 
   // the version written in the checkout's pyproject.toml: tells whether the venv is in step with the tree
   async function treeVersion(cfg) {
@@ -101,7 +118,6 @@ export function createManagedGateway(d, loadCfg) {
     return req;
   }
 
-  // ---- atomic 0600 write ----
   // ---- atomic 0600 write (same discipline as config.write_private) ----
   async function writePrivate(path, text) {
     const tmp = `${path}.tmp`;
@@ -156,9 +172,10 @@ export function createManagedGateway(d, loadCfg) {
     return out;
   }
 
-  // from config), credential helpers are cleared, and terminal prompting is
-  // disabled. The repo is public https; if it ever goes private the plugin
-  // fails fast instead of silently using the user's GitHub credentials.
+  // Hermetic git: credential helpers are cleared, terminal prompting is
+  // disabled, and global/system config are replaced by an empty file. The repo
+  // is public https; if it ever goes private the plugin fails fast instead of
+  // silently using the user's GitHub credentials.
   // hermetic git config: a real empty file, NOT a device path. git-for-windows
   // normalizes os.devNull (\\.\nul) to //./nul and then treats it as a remote
   // ("unable to access '//./nul'"); /dev/null only works via mingw mapping. An
@@ -239,8 +256,7 @@ export function createManagedGateway(d, loadCfg) {
     return out;
   }
 
-  // ---- cross-process lock: one install/update/start at a time ----
-  // ---- one install, update or start at a time, across processes ----
+  // ---- cross-process lock: one install/update/start at a time, across processes ----
   // The view tools run in the extension host and the MCP tools in a separate
   // process, both on the same runtime dir, so an in-memory promise is not enough.
   // mkdir is atomic. A lock whose owner is gone, or that is older than any of
@@ -397,7 +413,6 @@ export function createManagedGateway(d, loadCfg) {
     });
   }
 
-  // ---- lifecycle ----
   // Poll until the gateway answers, it exits, or the time is up. The timeout is
   // generous for slow machines because an early exit is noticed at once.
   async function awaitStart(state, timeoutMs = START_TIMEOUT_MS) {
@@ -499,6 +514,7 @@ export function createManagedGateway(d, loadCfg) {
     };
   }
 
+  // ---- lifecycle ----
   async function gatewayStart() {
     const cfg = await loadCfg();
     const h = await healthz();
@@ -678,7 +694,7 @@ export function createManagedGateway(d, loadCfg) {
   }
 
   // ---- for tests: forget everything cached about an install ----
-  // made behind this module's back (a downgrade, a new checkout) is seen at once.
+  // A change made behind this module's back (a downgrade, a new checkout) is seen at once.
   function resetCaches() {
     bustVersionCache();
     gitCache = { at: 0, key: null, val: null };
